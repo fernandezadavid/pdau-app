@@ -1,5 +1,6 @@
 package es.dam.pdau;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,7 +10,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -36,6 +36,15 @@ class TareaApiTests {
     @Value("${app.seguridad.password}")
     String password;
 
+    // Desde la UT2.2 las escrituras piden un JWT: lo saco del login como haría el cliente
+    private String bearer() throws Exception {
+        String cuerpo = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuario\":\"" + usuario + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.read(cuerpo, "$.token");
+    }
+
     @Test
     void listarEsPublico() throws Exception {
         mvc.perform(get("/api/tareas"))
@@ -51,7 +60,7 @@ class TareaApiTests {
 
     @Test
     void datosNoValidosDan400ConLosCampos() throws Exception {
-        mvc.perform(post("/api/tareas").with(httpBasic(usuario, password))
+        mvc.perform(post("/api/tareas").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titulo\":\"\",\"modulo\":\"pdau\",\"nota\":11}"))
                 .andExpect(status().isBadRequest())
@@ -63,7 +72,7 @@ class TareaApiTests {
 
     @Test
     void cicloCrudCompleto() throws Exception {
-        MvcResult creada = mvc.perform(post("/api/tareas").with(httpBasic(usuario, password))
+        MvcResult creada = mvc.perform(post("/api/tareas").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON).content(JSON_OK))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.estado").value("PENDIENTE"))
@@ -71,19 +80,19 @@ class TareaApiTests {
         String ubicacion = creada.getResponse().getHeader("Location");
         String ruta = ubicacion.substring(ubicacion.indexOf("/api/tareas"));
 
-        mvc.perform(put(ruta).with(httpBasic(usuario, password))
+        mvc.perform(put(ruta).header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titulo\":\"Prueba editada\",\"modulo\":\"PDAU\",\"fechaEntrega\":\"2026-12-31\",\"nota\":8.75}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titulo").value("Prueba editada"))
                 .andExpect(jsonPath("$.nota").value(8.75));
 
-        mvc.perform(patch(ruta + "/estado").with(httpBasic(usuario, password))
+        mvc.perform(patch(ruta + "/estado").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"ENTREGADA\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("ENTREGADA"));
 
-        mvc.perform(delete(ruta).with(httpBasic(usuario, password)))
+        mvc.perform(delete(ruta).header("Authorization", bearer()))
                 .andExpect(status().isNoContent());
 
         mvc.perform(get(ruta))

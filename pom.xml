@@ -12,7 +12,7 @@
 	<artifactId>pdau-app</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>pdau-app</name>
-	<description>Proyecto del módulo PDAU: API REST de tareas con PostgreSQL</description>
+	<description>Proyecto del módulo PDAU: API REST de tareas con PostgreSQL y login con JWT</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -52,6 +52,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+
+		<!-- UT2.2: tokens JWT (firma y validación) para el cliente web -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
 		</dependency>
 
 		<!-- UT2.1: migraciones con Flyway -->

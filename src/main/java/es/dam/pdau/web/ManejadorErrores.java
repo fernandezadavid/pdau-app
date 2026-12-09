@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -47,6 +48,13 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
         log.warn("Restricción de la BD incumplida: {}", ex.getMostSpecificCause().getMessage());
         return problema(HttpStatus.CONFLICT, "Datos incompatibles",
                 "Los datos no cumplen las restricciones de la base de datos", req);
+    }
+
+    // Login con usuario o contraseña incorrectos. No digo cuál de los dos falla
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail credenciales(AuthenticationException ex, WebRequest req) {
+        log.warn("Login fallido: {}", ex.getClass().getSimpleName());
+        return problema(HttpStatus.UNAUTHORIZED, "No autorizado", "Usuario o contraseña incorrectos", req);
     }
 
     // Cualquier error no previsto: el detalle se queda en el log

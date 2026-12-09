@@ -45,7 +45,7 @@ public class TareaController {
         return TareaResponse.desde(servicio.buscar(id));
     }
 
-    @Operation(summary = "Crear una tarea", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "Crear una tarea", security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping
     public ResponseEntity<TareaResponse> crear(@Valid @RequestBody TareaRequest datos) {
         Tarea creada = servicio.crear(datos);
@@ -54,20 +54,20 @@ public class TareaController {
         return ResponseEntity.created(ubicacion).body(TareaResponse.desde(creada));
     }
 
-    @Operation(summary = "Actualizar una tarea completa", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "Actualizar una tarea completa", security = @SecurityRequirement(name = "bearerAuth"))
     @PutMapping("/{id}")
     public TareaResponse actualizar(@PathVariable Long id, @Valid @RequestBody TareaRequest datos) {
         return TareaResponse.desde(servicio.actualizar(id, datos));
     }
 
-    @Operation(summary = "Cambiar solo el estado", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "Cambiar solo el estado", security = @SecurityRequirement(name = "bearerAuth"))
     @PatchMapping("/{id}/estado")
     public TareaResponse cambiarEstado(@PathVariable Long id,
                                        @Valid @RequestBody CambioEstadoRequest cambio) {
         return TareaResponse.desde(servicio.cambiarEstado(id, cambio.estado()));
     }
 
-    @Operation(summary = "Eliminar una tarea", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "Eliminar una tarea", security = @SecurityRequirement(name = "bearerAuth"))
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         servicio.eliminar(id);

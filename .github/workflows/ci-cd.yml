@@ -71,9 +71,12 @@ jobs:
 
     steps:
       - name: Disparar webhook de despliegue
-        if: ${{ secrets.DEPLOY_HOOK_URL != '' }}
         env:
           DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
         run: |
-          curl -fsS -X POST "$DEPLOY_HOOK_URL"
-          echo "Despliegue automático disparado correctamente."
+          if [ -n "$DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$DEPLOY_HOOK_URL"
+            echo "Despliegue automático disparado correctamente."
+          else
+            echo "Webhook opcional no definido; Render gestiona el despliegue."
+          fi

@@ -1,0 +1,14 @@
+.git
+.github
+.gitignore
+.gitattributes
+.idea
+.vscode
+.env
+.env.*
+!.env.example
+target/
+build/
+*.log
+*.md
+.DS_Store

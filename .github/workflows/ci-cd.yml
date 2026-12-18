@@ -1,0 +1,79 @@
+name: CI/CD Backend (pdau-app)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Compilar y ejecutar tests (Java 17 + PostgreSQL)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pdau
+          POSTGRES_USER: pdau
+          POSTGRES_PASSWORD: pdau_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pdau -d pdau"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Ejecutar pruebas con Maven
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/pdau
+          DB_USER: pdau
+          DB_PASSWORD: pdau_ci_password
+          APP_ADMIN_USER: admin
+          APP_ADMIN_PASSWORD: ci_admin_password_123
+          APP_JWT_SECRET: clave_de_pruebas_ci_con_mas_de_32_caracteres_123456
+          APP_CORS_ORIGINS: http://localhost:5173
+          SWAGGER_ENABLED: "false"
+        run: |
+          chmod +x mvnw
+          ./mvnw test -B
+
+  docker-build:
+    name: Verificar imagen Docker multi-stage
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Construir imagen de producción
+        run: docker build -t pdau-app:ci .
+
+  deploy:
+    name: Despliegue automático (PaaS webhook)
+    needs: [test, docker-build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Disparar webhook de despliegue
+        if: ${{ secrets.DEPLOY_HOOK_URL != '' }}
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsS -X POST "$DEPLOY_HOOK_URL"
+          echo "Despliegue automático disparado correctamente."

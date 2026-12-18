@@ -32,6 +32,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -44,11 +45,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Seguridad de la API (UT2.2):
+ * Seguridad de la API (UT2.2 y endurecimiento de producción UT3.1):
  * - lecturas (GET) públicas, escrituras solo con un token JWT válido de un usuario ADMIN
+ * - GET /api/health público para health checks de contenedores y PaaS
  * - POST /api/auth/login comprueba usuario y contraseña (BCrypt) y devuelve el token
  * - el token va firmado con HS256 con una clave que llega por variable de entorno
- * - CORS limitado a los orígenes configurados (el cliente de Vite es http://localhost:5173)
+ * - CORS limitado a los orígenes configurados en APP_CORS_ORIGINS
+ * - cabeceras de seguridad (X-Content-Type-Options, X-Frame-Options, Referrer-Policy, HSTS en HTTPS)
  * - API sin sesión (STATELESS): el servidor no guarda nada, todo va en el token
  */
 @Configuration
@@ -60,6 +63,14 @@ public class SeguridadConfig {
                 // API REST sin cookies: el token va en la cabecera Authorization, así que CSRF no aplica
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
+                .headers(headers -> headers
+                        .contentTypeOptions(Customizer.withDefaults())
+                        .frameOptions(frame -> frame.deny())
+                        .referrerPolicy(referrer -> referrer
+                                .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(31536000)))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
@@ -67,8 +78,8 @@ public class SeguridadConfig {
                                 "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/yo").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/", "/api/saludo", "/api/tareas",
-                                "/api/tareas/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/api/saludo", "/api/health",
+                                "/api/tareas", "/api/tareas/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/tareas").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/tareas/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/tareas/*/estado").hasRole("ADMIN")
@@ -179,8 +190,11 @@ public class SeguridadConfig {
     CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.origenes-permitidos}") String origenes) {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(Arrays.stream(origenes.split(",")).map(String::strip).toList());
-        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        cors.setAllowedOrigins(Arrays.stream(origenes.split(","))
+                .map(String::strip)
+                .filter(o -> !o.isEmpty())
+                .toList());
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setExposedHeaders(List.of("Location", "X-Request-Id"));
         cors.setMaxAge(3600L);
